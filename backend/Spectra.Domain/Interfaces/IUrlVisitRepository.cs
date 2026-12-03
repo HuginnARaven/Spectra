@@ -1,4 +1,4 @@
-﻿using Spectra.Domain.Entities;
+using Spectra.Domain.Entities;
 
 namespace Spectra.Domain.Interfaces;
 
@@ -8,4 +8,14 @@ public interface IUrlVisitRepository
         
     Task AddVisitAsync(UrlVisit visit, CancellationToken cancellationToken = default);
     Task BatchAddVisitAsync(IEnumerable<UrlVisit> batch, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<UrlVisit>> GetExpiredVisitsBatchAsync(
+        int defaultRetentionDays,
+        DateTime asOfUtc,
+        int batchSize,
+        CancellationToken cancellationToken = default);
+
+    Task DeleteVisitsByIdsAsync(
+        IReadOnlyCollection<Guid> visitIds,
+        CancellationToken cancellationToken = default);
 }

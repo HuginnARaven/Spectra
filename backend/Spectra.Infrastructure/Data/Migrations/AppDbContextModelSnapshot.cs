@@ -301,6 +301,77 @@ namespace Spectra.Infrastructure.Data.Migrations
                     b.ToTable("Urls");
                 });
 
+            modelBuilder.Entity("Spectra.Domain.Entities.UrlDailyMetric", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UrlDailyStatisticsId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("VisitsCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UrlDailyStatisticsId", "Dimension", "Value")
+                        .IsUnique();
+
+                    b.ToTable("UrlDailyMetrics", t =>
+                        {
+                            t.HasCheckConstraint("CK_UrlDailyMetrics_VisitsCount_Min", "\"VisitsCount\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Spectra.Domain.Entities.UrlDailyStatistics", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TotalVisits")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UrlId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UrlId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("UrlDailyStatistics", t =>
+                        {
+                            t.HasCheckConstraint("CK_UrlDailyStatistics_TotalVisits_Min", "\"TotalVisits\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Spectra.Domain.Entities.UrlVisit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -568,6 +639,28 @@ namespace Spectra.Infrastructure.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Spectra.Domain.Entities.UrlDailyMetric", b =>
+                {
+                    b.HasOne("Spectra.Domain.Entities.UrlDailyStatistics", "DailyStatistics")
+                        .WithMany("Metrics")
+                        .HasForeignKey("UrlDailyStatisticsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DailyStatistics");
+                });
+
+            modelBuilder.Entity("Spectra.Domain.Entities.UrlDailyStatistics", b =>
+                {
+                    b.HasOne("Spectra.Domain.Entities.Url", "Url")
+                        .WithMany("DailyStatistics")
+                        .HasForeignKey("UrlId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Url");
+                });
+
             modelBuilder.Entity("Spectra.Domain.Entities.UrlVisit", b =>
                 {
                     b.HasOne("Spectra.Domain.Entities.Url", "Url")
@@ -613,7 +706,14 @@ namespace Spectra.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Spectra.Domain.Entities.Url", b =>
                 {
+                    b.Navigation("DailyStatistics");
+
                     b.Navigation("Visits");
+                });
+
+            modelBuilder.Entity("Spectra.Domain.Entities.UrlDailyStatistics", b =>
+                {
+                    b.Navigation("Metrics");
                 });
 
             modelBuilder.Entity("Spectra.Domain.Entities.User", b =>

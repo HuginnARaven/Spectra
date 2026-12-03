@@ -1,61 +1,32 @@
-﻿using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Spectra.Application.Interfaces.Utilities;
-using Spectra.DataSeeder.Fakers;
-using Spectra.Domain.Entities;
-using Spectra.Infrastructure.Data;
+using Microsoft.Extensions.Configuration;
+using Spectra.DataSeeder.Seeders;
 
 namespace Spectra.DataSeeder;
 
 public class DatabaseSeeder(
-    AppDbContext dbContext, 
-    UserManager<User> userManager, 
-    IUserAgentParser agentParser, 
-    IGeoLocationService geoLocationService,
-    IUrlGenerator urlGenerator)
+    DemoUserSeeder demoUserSeeder,
+    VisitArchivingTestSeeder visitArchivingTestSeeder,
+    IConfiguration configuration)
 {
-    private const string DemoUserName = "demouser";
-    
-    public async Task RunAsync()
+    public async Task RunAsync(string? seederOverride = null)
     {
-        var user = await CreateDemoUserAsync();
+        var targetSeeder = (seederOverride ?? configuration["seeder"] ?? "all").Trim().ToLowerInvariant();
 
-        var urlsFaker = new UrlFaker(new List<User>() { user }, urlGenerator, user.CreatedAt);
-        var urls = urlsFaker.Generate(5);
-        dbContext.Urls.AddRange(urls);
-
-        var urlVisitsFaker = new UrlVisitFaker(urls, agentParser, geoLocationService, -30);
-        var visits = urlVisitsFaker.Generate(250);
-        dbContext.UrlVisits.AddRange(visits);
-        
-        await dbContext.SaveChangesAsync();
-    }
-
-    private async Task<User> CreateDemoUserAsync()
-    {
-        var demoUser = await userManager.FindByNameAsync(DemoUserName);
-        if (demoUser != null)
+        switch (targetSeeder)
         {
-            await dbContext.Urls.Where(u => u.UserId == demoUser.Id).ExecuteDeleteAsync();;
-            await userManager.DeleteAsync(demoUser);
+            case "" or "all":
+                await demoUserSeeder.SeedAsync();
+                await visitArchivingTestSeeder.SeedAsync();
+                break;
+            case "demo":
+                await demoUserSeeder.SeedAsync();
+                break;
+            case "archiving" or "visit-archiving":
+                await visitArchivingTestSeeder.SeedAsync();
+                break;
+            default:
+                throw new ArgumentException(
+                    $"Unknown seeder '{targetSeeder}'. Supported values: 'all', 'demo', 'archiving'.");
         }
-        
-        var res = await userManager.CreateAsync(new User()
-        {
-            UserName = DemoUserName,
-            DisplayName = DemoUserName,
-            Email = $"{DemoUserName}@test.com",
-            EmailConfirmed = true,
-            CreatedAt = DateTime.UtcNow.AddDays(-180), // for the sake of statistics "realism"
-        });
-
-        if (!res.Succeeded) {
-            throw new Exception("Could not create user");
-        }
-        
-        var user = await userManager.FindByNameAsync(DemoUserName) ?? throw new Exception("Could not find user");
-        await userManager.AddPasswordAsync(user, "Demo12345Pass!");
-        
-        return user;
     }
 }

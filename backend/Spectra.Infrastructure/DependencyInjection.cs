@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +33,7 @@ namespace Spectra.Infrastructure
             services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
             services.AddScoped<IUrlRepository, UrlRepository>();
             services.AddScoped<IUrlVisitRepository, UrlVisitRepository>();
+            services.AddScoped<IUrlDailyStatisticsRepository, UrlDailyStatisticsRepository>();
             services.AddScoped<ISubscriptionPlanRepository, SubscriptionPlanRepository>();
 
             var redisConnectionString = configuration.GetConnectionString("Redis");
@@ -80,7 +81,8 @@ namespace Spectra.Infrastructure
             services.AddSingleton<IGeoLocationService, GeoLocationService>();
 
             services.AddSingleton<IBackgroundAnalyticsQueue, RedisAnalyticsQueue>();
-            services.AddHostedService<AnalyticsWorker>();
+            services.AddHostedService<VisitRecordingWorker>();
+            services.AddHostedService<VisitArchivingWorker>();
 
             // Services (Application Services)
             services.AddSingleton<IUrlGenerator, RandomUrlGenerator>();

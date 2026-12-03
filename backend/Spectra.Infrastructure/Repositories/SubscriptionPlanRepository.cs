@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Spectra.Domain.Entities;
 using Spectra.Domain.Interfaces;
 using Spectra.Infrastructure.Data;
@@ -10,6 +10,13 @@ public class SubscriptionPlanRepository(AppDbContext context): ISubscriptionPlan
     public async Task<bool> DefaultSubscriptionPlanExistsAsync()
     {
         return await context.SubscriptionPlans.AsNoTracking().AnyAsync(sp => sp.IsDefault);
+    }
+
+    public async Task<SubscriptionPlan?> GetDefaultSubscriptionPlanAsync(CancellationToken cancellationToken = default)
+    {
+        return await context.SubscriptionPlans
+            .AsNoTracking()
+            .FirstOrDefaultAsync(sp => sp.IsDefault, cancellationToken);
     }
 
     public async Task<SubscriptionPlan> CreateSubscriptionPlanAsync(SubscriptionPlan subscriptionPlan)

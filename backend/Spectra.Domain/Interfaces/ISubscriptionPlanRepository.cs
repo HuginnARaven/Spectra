@@ -1,10 +1,11 @@
-﻿using Spectra.Domain.Entities;
+using Spectra.Domain.Entities;
 
 namespace Spectra.Domain.Interfaces;
 
 public interface ISubscriptionPlanRepository
 {
     Task<bool> DefaultSubscriptionPlanExistsAsync();
+    Task<SubscriptionPlan?> GetDefaultSubscriptionPlanAsync(CancellationToken cancellationToken = default);
     
     Task<SubscriptionPlan> CreateSubscriptionPlanAsync(SubscriptionPlan subscriptionPlan);
     Task<SubscriptionPlan> UpdateSubscriptionPlanAsync(SubscriptionPlan subscriptionPlan);

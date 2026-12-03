@@ -17,6 +17,8 @@ namespace Spectra.Infrastructure.Data
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
         public DbSet<SubscriptionPlanPrice> SubscriptionPlanPrices => Set<SubscriptionPlanPrice>();
         public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
+        public DbSet<UrlDailyStatistics> UrlDailyStatistics => Set<UrlDailyStatistics>();
+        public DbSet<UrlDailyMetric> UrlDailyMetrics => Set<UrlDailyMetric>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

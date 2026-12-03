@@ -1,6 +1,6 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Spectra.Application.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using Spectra.Domain.Entities;
+using Spectra.Domain.Enums;
 using Spectra.Domain.Interfaces;
 using Spectra.Infrastructure.Data;
 
@@ -40,5 +40,46 @@ public class UrlVisitRepository(AppDbContext context): IUrlVisitRepository
     {
         await context.UrlVisits.AddRangeAsync(batch, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<UrlVisit>> GetExpiredVisitsBatchAsync(
+        int defaultRetentionDays,
+        DateTime asOfUtc,
+        int batchSize,
+        CancellationToken cancellationToken = default)
+    {
+        var todayStartUtc = DateTime.SpecifyKind(asOfUtc.Date, DateTimeKind.Utc);
+
+        return await context.UrlVisits
+            .AsNoTracking()
+            .Join(context.Urls, uv => uv.UrlId, u => u.Id, (uv, u) => new { Visit = uv, u.UserId })
+            .LeftJoin(context.UserSubscriptions, x => x.UserId, us => us.UserId, (x, us) => new
+            {
+                x.Visit,
+                RetentionDays = us != null &&
+                                (us.Status == SubscriptionStatus.Active ||
+                                 (us.CancelAtPeriodEnd && us.CurrentPeriodEnd >= asOfUtc))
+                    ? us.SubscriptionPlan.AnalyticsRetentionDays
+                    : defaultRetentionDays
+            })
+            .Where(x => x.RetentionDays > 0 && x.Visit.CreatedAt < todayStartUtc.AddHours(-x.RetentionDays * 24.0))
+            .OrderBy(x => x.Visit.CreatedAt)
+            .Select(x => x.Visit)
+            .Take(batchSize)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task DeleteVisitsByIdsAsync(
+        IReadOnlyCollection<Guid> visitIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (visitIds.Count == 0)
+        {
+            return;
+        }
+
+        await context.UrlVisits
+            .Where(uv => visitIds.Contains(uv.Id))
+            .ExecuteDeleteAsync(cancellationToken);
     }
 }

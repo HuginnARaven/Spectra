@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Spectra.Application.DTOs.Analytics;
@@ -6,23 +6,24 @@ using Spectra.Application.Interfaces;
 using Spectra.Application.Interfaces.Utilities;
 using Spectra.Domain.Entities;
 using Spectra.Domain.Interfaces;
+using Spectra.Infrastructure.Services.Utilities;
 
 namespace Spectra.Infrastructure.Services
 {
-    public class AnalyticsWorker(IBackgroundAnalyticsQueue queue, ILogger<AnalyticsWorker> logger, IServiceScopeFactory scopeFactory) : BackgroundService
+    public class VisitRecordingWorker(IBackgroundAnalyticsQueue queue, ILogger<VisitRecordingWorker> logger, IServiceScopeFactory scopeFactory) : BackgroundService
     {
         private readonly List<VisitLogDto> _batch = new();
         private DateTime _lastFlush = DateTime.UtcNow;
 
-        protected override async Task ExecuteAsync(CancellationToken cancellationToken)
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            logger.LogInformation("Analytics Worker started.");
+            logger.LogInformation("VisitRecording Worker started.");
 
-            while (!cancellationToken.IsCancellationRequested)
+            while (!stoppingToken.IsCancellationRequested)
             {
                 try
                 {
-                    var workItem = await queue.DequeueAsync(cancellationToken);
+                    var workItem = await queue.DequeueAsync(stoppingToken);
                     
                     if (workItem != null)
                     {
@@ -30,7 +31,7 @@ namespace Spectra.Infrastructure.Services
                     }
                     else
                     {
-                        await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+                        await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
                     }
                     
                     var timeSinceLastFlush = DateTime.UtcNow - _lastFlush;
@@ -43,7 +44,7 @@ namespace Spectra.Infrastructure.Services
                         var uaParser = scope.ServiceProvider.GetRequiredService<IUserAgentParser>();
                         var geoLocationService = scope.ServiceProvider.GetRequiredService<IGeoLocationService>();
                         
-                        var shortCodesToUlrIdDict = await urlRepository.GetUrlsIdsByShortCodesAsync(_batch.Select(x => x.ShortCode).ToList(), cancellationToken);
+                        var shortCodesToUlrIdDict = await urlRepository.GetUrlsIdsByShortCodesAsync(_batch.Select(x => x.ShortCode).ToList(), stoppingToken);
                         var urlVisits = new List<UrlVisit>();
 
                         foreach (var visitLog in _batch)
@@ -67,11 +68,11 @@ namespace Spectra.Infrastructure.Services
                                 DeviceType = clientInfo.Device,
                                 Country = location.Country,
                                 City = location.City,
-                                Referrer = visitLog.Referer
+                                Referrer = ReferrerNormalizer.Normalize(visitLog.Referer)
                             });
                         }
                         
-                        await urlVisitRepository.BatchAddVisitAsync(urlVisits, cancellationToken);
+                        await urlVisitRepository.BatchAddVisitAsync(urlVisits, stoppingToken);
                         
                         _batch.Clear();
                         _lastFlush = DateTime.UtcNow;

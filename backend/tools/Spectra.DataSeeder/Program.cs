@@ -1,8 +1,9 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Spectra.Application.Interfaces.Utilities;
+using Spectra.DataSeeder.Seeders;
 using Spectra.Domain.Entities;
 using Spectra.Infrastructure.Data;
 using Spectra.Infrastructure.Services.Utilities;
@@ -15,9 +16,15 @@ public class Program
     {
         DotNetEnv.Env.TraversePath().Load();
         
+        var switchMappings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["-s"] = "seeder",
+            ["--seeder"] = "seeder"
+        };
+
         var configuration = new ConfigurationBuilder()
             .AddEnvironmentVariables()
-            .AddCommandLine(args)
+            .AddCommandLine(args, switchMappings)
             .Build();
         
         var connectionString =
@@ -50,11 +57,16 @@ public class Program
         services.AddSingleton<IUrlGenerator, RandomUrlGenerator>();
         services.AddSingleton<IGeoLocationService, GeoLocationService>();
         
-        services.AddTransient<DatabaseSeeder>();
+        services.AddTransient<DemoUserSeeder>();
+        services.AddTransient<VisitArchivingTestSeeder>();
         
+        services.AddTransient<DatabaseSeeder>(); // orchestrator
+        
+        var positionalSeeder = configuration["seeder"] is null && args.Length == 1 && !args[0].StartsWith('-') && !args[0].Contains('=') ? args[0] : null;
+
         await using var serviceProvider = services.BuildServiceProvider();
         await using var scope = serviceProvider.CreateAsyncScope();
         var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
-        await seeder.RunAsync();
+        await seeder.RunAsync(positionalSeeder);
     }
 }

@@ -14,5 +14,6 @@ namespace Spectra.Domain.Entities
         public User? User { get; set; }
 
         public ICollection<UrlVisit> Visits { get; set; } = new List<UrlVisit>();
+        public ICollection<UrlDailyStatistics> DailyStatistics { get; set; } = new List<UrlDailyStatistics>();
     }
 }
