@@ -101,8 +101,11 @@ export function VisitsTable() {
 
     if (!isLoading && urlVisits.length === 0) {
         return (
-            <div className="text-center text-muted-foreground py-10">
-                There are no visits yet.
+            <div className="text-center text-muted-foreground py-10 space-y-1">
+                <p>There are no recent visits.</p>
+                <p className="text-xs">
+                    Detailed visit logs are only stored for the retention period of your subscription plan before being aggregated into summary charts.
+                </p>
             </div>
         );
     }

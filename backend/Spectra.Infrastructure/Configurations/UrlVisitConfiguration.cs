@@ -20,6 +20,7 @@ namespace Spectra.Infrastructure.Data.Configurations
             builder.Property(v => v.Country)
                 .HasMaxLength(100);
 
+            // TODO: Replace single-column IX_UrlVisits_UrlId with composite HasIndex(v => new { v.UrlId, v.CreatedAt }) to optimize per-URL visit pagination, 30-day analytics, and full-day archiving queries.
             builder.HasIndex(v => v.CreatedAt);
         }
     }

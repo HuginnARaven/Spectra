@@ -10,6 +10,7 @@
     <File Path="backend/tests/Directory.Build.props" />
     <Project Path="backend/tests/Spectra.API.UnitTests/Spectra.API.UnitTests.csproj" />
     <Project Path="backend/tests/Spectra.Application.UnitTests/Spectra.Application.UnitTests.csproj" />
+    <Project Path="backend/tests/Spectra.Infrastructure.UnitTests/Spectra.Infrastructure.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Backend/tools/">
     <Project Path="backend/tools/Spectra.DataSeeder/Spectra.DataSeeder.csproj" />

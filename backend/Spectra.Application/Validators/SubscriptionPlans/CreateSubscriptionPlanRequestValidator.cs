@@ -19,7 +19,7 @@ public class CreateSubscriptionPlanRequestValidator : AbstractValidator<CreateSu
         
         RuleFor(x => x.AnalyticsRetentionDays)
             .NotNull().WithMessage("AnalyticsRetentionDays is required.")
-            .GreaterThanOrEqualTo(0).WithMessage("AnalyticsRetentionDays must be greater than or equal to 0.");
+            .GreaterThanOrEqualTo(-1).WithMessage("AnalyticsRetentionDays must be greater than or equal to -1.");
         
         When(x => x.IsDefault, () => 
         {

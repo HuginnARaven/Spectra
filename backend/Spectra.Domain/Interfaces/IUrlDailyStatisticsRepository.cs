@@ -12,4 +12,10 @@ public interface IUrlDailyStatisticsRepository
         IReadOnlyCollection<DailyStatisticsIncrement> increments,
         IReadOnlyCollection<Guid> archivedVisitIds,
         CancellationToken cancellationToken = default);
+
+    Task<MetricBucketingContext> GetMetricBucketingContextAsync(
+        IReadOnlyCollection<Guid> urlIds,
+        IReadOnlyCollection<DateOnly> dates,
+        DateOnly userHistorySinceDate,
+        CancellationToken cancellationToken = default);
 }

@@ -1,13 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using Spectra.Domain.Entities;
+using Spectra.Domain.Enums;
 using Spectra.Domain.Interfaces;
 using Spectra.Domain.Models;
 using Spectra.Infrastructure.Data;
+using Spectra.Infrastructure.Services.Utilities;
 
 namespace Spectra.Infrastructure.Repositories;
 
 public class UrlDailyStatisticsRepository(AppDbContext context) : IUrlDailyStatisticsRepository
 {
+    private const int DeleteVisitIdsChunkSize = 5000;
+
     public async Task IncrementBatchAsync(
         IReadOnlyCollection<DailyStatisticsIncrement> increments,
         CancellationToken cancellationToken = default)
@@ -51,9 +55,12 @@ public class UrlDailyStatisticsRepository(AppDbContext context) : IUrlDailyStati
 
             if (archivedVisitIds.Count > 0)
             {
-                await context.UrlVisits
-                    .Where(uv => archivedVisitIds.Contains(uv.Id))
-                    .ExecuteDeleteAsync(cancellationToken);
+                foreach (var idChunk in archivedVisitIds.Chunk(DeleteVisitIdsChunkSize))
+                {
+                    await context.UrlVisits
+                        .Where(uv => idChunk.Contains(uv.Id))
+                        .ExecuteDeleteAsync(cancellationToken);
+                }
             }
 
             await transaction.CommitAsync(cancellationToken);
@@ -62,6 +69,85 @@ public class UrlDailyStatisticsRepository(AppDbContext context) : IUrlDailyStati
         {
             context.ChangeTracker.Clear();
         }
+    }
+
+    public async Task<MetricBucketingContext> GetMetricBucketingContextAsync(
+        IReadOnlyCollection<Guid> urlIds,
+        IReadOnlyCollection<DateOnly> dates,
+        DateOnly userHistorySinceDate,
+        CancellationToken cancellationToken = default)
+    {
+        if (urlIds.Count == 0)
+        {
+            return MetricBucketingContext.Empty;
+        }
+
+        var uniqueUrlIds = urlIds.Distinct().ToList();
+        var uniqueDates = dates.Distinct().ToList();
+
+        var urlOwners = await context.Urls
+            .AsNoTracking()
+            .Where(u => uniqueUrlIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.UserId })
+            .ToDictionaryAsync(u => u.Id, u => u.UserId, cancellationToken);
+
+        var ownerUserIds = urlOwners.Values.Distinct().ToList();
+        
+        List<HistoricalMetricCount> userHistoricalTotals = [];
+        if (ownerUserIds.Count > 0)
+        {
+            userHistoricalTotals = await context.UrlDailyMetrics
+                .AsNoTracking()
+                .Where(m => ownerUserIds.Contains(m.DailyStatistics!.Url!.UserId) &&
+                            m.DailyStatistics.Date >= userHistorySinceDate &&
+                            (m.Dimension == MetricDimension.Country || m.Dimension == MetricDimension.Referrer) &&
+                            m.Value != MetricValueNormalizer.OtherValue &&
+                            m.Value != MetricValueNormalizer.UnknownValue &&
+                            m.Value != ReferrerNormalizer.DirectValue)
+                .GroupBy(m => new { m.DailyStatistics!.Url!.UserId, m.Dimension, m.Value })
+                .Select(g => new HistoricalMetricCount(
+                    g.Key.UserId,
+                    g.Key.Dimension,
+                    g.Key.Value,
+                    g.Sum(x => x.VisitsCount)))
+                .ToListAsync(cancellationToken);
+        }
+
+        var urlHistoricalTotals = await context.UrlDailyMetrics
+            .AsNoTracking()
+            .Where(m => uniqueUrlIds.Contains(m.DailyStatistics!.UrlId) &&
+                        (m.Dimension == MetricDimension.Country || m.Dimension == MetricDimension.Referrer) &&
+                        m.Value != MetricValueNormalizer.OtherValue &&
+                        m.Value != MetricValueNormalizer.UnknownValue &&
+                        m.Value != ReferrerNormalizer.DirectValue)
+            .GroupBy(m => new { m.DailyStatistics!.UrlId, m.Dimension, m.Value })
+            .Select(g => new HistoricalMetricCount(
+                g.Key.UrlId,
+                g.Key.Dimension,
+                g.Key.Value,
+                g.Sum(x => x.VisitsCount)))
+            .ToListAsync(cancellationToken);
+
+        List<ExistingOtherMetricKey> existingOtherMetrics = [];
+        if (uniqueDates.Count > 0)
+        {
+            existingOtherMetrics = await context.UrlDailyMetrics
+                .AsNoTracking()
+                .Where(m => uniqueUrlIds.Contains(m.DailyStatistics!.UrlId) &&
+                            uniqueDates.Contains(m.DailyStatistics.Date) &&
+                            m.Value == MetricValueNormalizer.OtherValue)
+                .Select(m => new ExistingOtherMetricKey(
+                    m.DailyStatistics!.UrlId,
+                    m.DailyStatistics.Date,
+                    m.Dimension))
+                .ToListAsync(cancellationToken);
+        }
+
+        return new MetricBucketingContext(
+            urlOwners,
+            userHistoricalTotals,
+            urlHistoricalTotals,
+            existingOtherMetrics);
     }
 
     private async Task StageIncrementsAsync(

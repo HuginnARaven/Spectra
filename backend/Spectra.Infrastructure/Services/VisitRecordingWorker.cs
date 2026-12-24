@@ -66,7 +66,7 @@ namespace Spectra.Infrastructure.Services
                                 UserAgent = visitLog.UserAgent,
                                 Browser = clientInfo.Browser,
                                 DeviceType = clientInfo.Device,
-                                Country = location.Country,
+                                Country = MetricValueNormalizer.Normalize(location.Country),
                                 City = location.City,
                                 Referrer = ReferrerNormalizer.Normalize(visitLog.Referer)
                             });

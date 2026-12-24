@@ -20,14 +20,14 @@ namespace Spectra.Infrastructure.Services.Utilities
 
             var client = _parser.Parse(userAgentString);
 
-            var browser = client.UA.Family;
-            var os = client.OS.Family;
-            var device = client.Device.Family;
-
-            if (device == "Other" && (os.Contains("Windows") || os.Contains("Mac") || os.Contains("Linux")))
-            {
-                device = "Desktop";
-            }
+            var os = MetricValueNormalizer.Normalize(client.OS.Family);
+            var browser = BrowserNormalizer.Normalize(client.UA.Family, client.Device.IsSpider);
+            var device = DeviceNormalizer.Normalize(
+                client.Device.Family,
+                client.OS.Family,
+                client.UA.Family,
+                userAgentString,
+                client.Device.IsSpider);
 
             return new ClientInfo(browser, device, os);
         }

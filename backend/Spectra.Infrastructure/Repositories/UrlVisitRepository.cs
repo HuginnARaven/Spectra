@@ -6,9 +6,14 @@ using Spectra.Infrastructure.Data;
 
 namespace Spectra.Infrastructure.Repositories;
 
-public class UrlVisitRepository(AppDbContext context): IUrlVisitRepository
+public class UrlVisitRepository(AppDbContext context) : IUrlVisitRepository
 {
-    public async Task<(IReadOnlyList<UrlVisit> Items, int TotalCount)> GetUrlVisitsAsync(int skip, int take, Guid? urlId = null, Guid? userId = null, CancellationToken cancellationToken = default)
+    public async Task<(IReadOnlyList<UrlVisit> Items, int TotalCount)> GetUrlVisitsAsync(
+        int skip,
+        int take,
+        Guid? urlId = null,
+        Guid? userId = null,
+        CancellationToken cancellationToken = default)
     {
         var query = context.UrlVisits.AsNoTracking();
 
@@ -62,10 +67,38 @@ public class UrlVisitRepository(AppDbContext context): IUrlVisitRepository
                     ? us.SubscriptionPlan.AnalyticsRetentionDays
                     : defaultRetentionDays
             })
-            .Where(x => x.RetentionDays > 0 && x.Visit.CreatedAt < todayStartUtc.AddHours(-x.RetentionDays * 24.0))
+            .Where(x => x.RetentionDays >= 0 && x.Visit.CreatedAt < todayStartUtc.AddHours(-x.RetentionDays * 24.0))
             .OrderBy(x => x.Visit.CreatedAt)
+            .ThenBy(x => x.Visit.Id)
             .Select(x => x.Visit)
             .Take(batchSize)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<UrlVisit>> GetVisitsForUrlsOnDateBatchAsync(
+        IReadOnlyCollection<Guid> urlIds,
+        DateOnly dateUtc,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        if (urlIds.Count == 0 || take <= 0)
+        {
+            return [];
+        }
+
+        var dayStartUtc = dateUtc.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var nextDayStartUtc = dayStartUtc.AddDays(1);
+
+        return await context.UrlVisits
+            .AsNoTracking()
+            .Where(uv => urlIds.Contains(uv.UrlId) &&
+                         uv.CreatedAt >= dayStartUtc &&
+                         uv.CreatedAt < nextDayStartUtc)
+            .OrderBy(uv => uv.CreatedAt)
+            .ThenBy(uv => uv.Id)
+            .Skip(skip)
+            .Take(take)
             .ToListAsync(cancellationToken);
     }
 

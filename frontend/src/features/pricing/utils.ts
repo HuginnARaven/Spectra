@@ -78,8 +78,10 @@ export function getPlanFeatures(plan: PlanFeaturesSource | SubscriptionPlan): st
     }
 
     // Analytics retention
-    if (plan.analyticsRetentionDays <= 0) {
+    if (plan.analyticsRetentionDays <= -1) {
         features.push("Unlimited analytics retention")
+    } else if (plan.analyticsRetentionDays === 0) {
+        features.push("No raw visits retention")
     } else {
         features.push(`${plan.analyticsRetentionDays}-day analytics retention`)
     }

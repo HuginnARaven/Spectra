@@ -25,7 +25,7 @@ public class SubscriptionPlanConfiguration : IEntityTypeConfiguration<Subscripti
         builder.ToTable(t =>
         {
             t.HasCheckConstraint("CK_SubscriptionPlan_MaxUrlsLimit_Min", "\"MaxUrlsLimit\" >= -1");
-            t.HasCheckConstraint("CK_SubscriptionPlan_AnalyticsRetentionDays_Min", "\"AnalyticsRetentionDays\" >= 0");
+            t.HasCheckConstraint("CK_SubscriptionPlan_AnalyticsRetentionDays_Min", "\"AnalyticsRetentionDays\" >= -1");
         });
         
         builder.HasIndex(p => p.IsDefault)

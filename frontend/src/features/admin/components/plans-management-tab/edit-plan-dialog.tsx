@@ -54,7 +54,7 @@ const editPlanFormSchema = z.object({
     analyticsRetentionDays: z
         .number({ error: 'Analytics retention days must be a valid number' })
         .int('Analytics retention days must be a whole number')
-        .min(0, 'Analytics retention days must be 0 (unlimited) or greater'),
+        .min(-1, 'Analytics retention days must be -1 (unlimited) or greater'),
     hasAccessToGeneralAnalytics: z.boolean(),
     hasAccessToUrlAnalytics: z.boolean(),
     hasCustomAliasAccess: z.boolean(),
@@ -284,11 +284,11 @@ export function EditPlanDialog({ plan, isOpen, setOpen }: EditPlanDialogProps) {
                                             }
                                             aria-invalid={fieldState.invalid}
                                             type="number"
-                                            min={0}
+                                            min={-1}
                                             step={1}
                                         />
                                         <FieldDescription className="text-xs">
-                                            Use 0 for unlimited retention.
+                                            Use -1 for unlimited retention, 0 for none.
                                         </FieldDescription>
                                         {fieldState.invalid && (
                                             <FieldError errors={[fieldState.error]} />

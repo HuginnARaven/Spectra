@@ -114,7 +114,9 @@ public class VisitArchivingTestSeeder(
         Console.WriteLine($"  URL:             ShortCode='{url.ShortCode}' (UrlId: {url.Id})");
         Console.WriteLine($"  Cutoff (UTC):    {cutOffDate:yyyy-MM-dd HH:mm:ss}Z");
         Console.WriteLine($"  Seeded Visits:   {visits.Count} total");
-        Console.WriteLine($"    - Outdated (< cutoff, should archive):  {outdatedCount} visits across 2 days ({cutOffDate.AddDays(-3):yyyy-MM-dd}: 6, {cutOffDate.AddDays(-1):yyyy-MM-dd}: 4)");
+        Console.WriteLine($"    - Outdated (< cutoff, should archive):  {outdatedCount} visits across 2 days ({cutOffDate.AddDays(-3):yyyy-MM-dd}: 6, {cutOffDate.AddDays(-1):yyyy-MM-dd}: 8)");
+        Console.WriteLine("      * Day 1 verifies single-tail preservation ('Germany': 1 stays 'Germany') & raw device/browser normalization ('iPhone'/'iPad'/'Chrome Mobile')");
+        Console.WriteLine("      * Day 2 verifies historical pinned immunity ('United States': 1 stays separate), baseline referrer ('t.co': 1), and long-tail bucketing ('Country=Other': 3, 'Referrer=Other': 4)");
         Console.WriteLine($"    - Retained (>= cutoff, should remain):  {retainedCount} visits (2 on cutoff day, 3 recent)");
     }
 
@@ -161,24 +163,34 @@ public class VisitArchivingTestSeeder(
         var outdatedDay2 = cutOffDate.AddDays(-1);
         var recentDay = cutOffDate.AddDays(Math.Max(1, (int)(todayStartUtc - cutOffDate).TotalDays - 2));
         var recentVisitTime = now > todayStartUtc.AddMinutes(5) ? now.AddMinutes(-5) : now;
-        var overlongBrowser = new string('X', 600); // Tests 512-char truncation in VisitArchivingWorker
+        var overlongBrowser = new string('X', 600); // Tests unrecognized browser normalization to "Other" in VisitArchivingWorker
 
         return
         [
             // Outdated Day 1 (cutoff - 3d): 6 visits -> archived into 1 UrlDailyStatistics (TotalVisits = 6)
+            // Establishes "United States" (5 visits) in historical Top-M, keeps single tail item "Germany" (1 visit),
+            // and tests raw device/browser normalization ("Samsung SM-S918B"/"Chrome Mobile", "iPhone"/"Mobile Safari", "iPad")
             CreateVisit(urlId, outdatedDay1.AddHours(9), "8.8.8.1", "United States", "New York", "Desktop", "Chrome", "https://www.google.com/search?q=spectra"),
             CreateVisit(urlId, outdatedDay1.AddHours(10), "8.8.8.2", "United States", "New York", "Desktop", "Chrome", "https://google.com/analytics"),
-            CreateVisit(urlId, outdatedDay1.AddHours(11), "8.8.8.3", "United States", "Chicago", "Desktop", "Chrome", "http://WWW.GOOGLE.COM/"),
-            CreateVisit(urlId, outdatedDay1.AddHours(14), "8.8.8.4", "United States", "Austin", "Mobile", "Safari", "https://www.github.com/spectra"),
-            CreateVisit(urlId, outdatedDay1.AddHours(15), "8.8.8.5", "United States", "Austin", "Mobile", "Safari", "github.com/issues"),
+            CreateVisit(urlId, outdatedDay1.AddHours(11), "8.8.8.3", "United States", "Chicago", "Samsung SM-S918B", "Chrome Mobile", "http://WWW.GOOGLE.COM/"),
+            CreateVisit(urlId, outdatedDay1.AddHours(14), "8.8.8.4", "United States", "Austin", "iPhone", "Mobile Safari", "https://www.github.com/spectra"),
+            CreateVisit(urlId, outdatedDay1.AddHours(15), "8.8.8.5", "United States", "Austin", "iPad", "Mobile Safari", "github.com/issues"),
             CreateVisit(urlId, outdatedDay1.AddHours(18), "85.214.1.10", "Germany", "Berlin", "Desktop", "Firefox", null),
 
-            // Outdated Day 2 (cutoff - 1d, including 5m before cutoff): 4 visits -> archived (TotalVisits = 4)
-            // Covers null/whitespace normalization ("Unknown" / "Direct"), trimming, invalid referrer -> "Unknown", and 512-char truncation
+            // Outdated Day 2 (cutoff - 1d, including 5m before cutoff): 8 visits -> archived (TotalVisits = 8)
+            // Covers:
+            // - null/whitespace normalization ("Unknown" / "Direct"), trimming ("  Ukraine  "), invalid referrer -> "Unknown"
+            // - unrecognized/overlong browser -> "Other", "Spider" device -> "Bot"
+            // - baseline referrer ("t.co": 1) & historical pinned leader ("United States": 1) staying separate
+            // - long-tail 1-visit countries (Peru, Chile, Fiji -> Country "Other": 3) and spam referrers (-> Referrer "Other": 4)
             CreateVisit(urlId, outdatedDay2.AddHours(10), "91.196.1.1", null, null, "   ", "", "Direct"),
             CreateVisit(urlId, outdatedDay2.AddHours(11), "91.196.1.2", "", null, null, "  ", "   "),
+            CreateVisit(urlId, outdatedDay2.AddHours(12), "8.8.8.9", "United States", "Boston", "Desktop", "Chrome", "https://spam-one.example/promo"),
+            CreateVisit(urlId, outdatedDay2.AddHours(13), "190.12.1.1", "Peru", "Lima", "Desktop", "Firefox", "https://spam-two.example/link"),
+            CreateVisit(urlId, outdatedDay2.AddHours(14), "190.13.1.1", "Chile", "Santiago", "iPhone", "Mobile Safari", "https://spam-three.example/ref"),
             CreateVisit(urlId, outdatedDay2.AddHours(15), "91.196.1.3", "  Ukraine  ", "Kyiv", "Mobile", "Chrome", "https://t.co/abc123"),
-            CreateVisit(urlId, cutOffDate.AddMinutes(-5), "91.196.1.4", "Ukraine", "Lviv", "Desktop", overlongBrowser, "not a valid url"),
+            CreateVisit(urlId, outdatedDay2.AddHours(16), "202.62.1.1", "Fiji", "Suva", "Desktop", "Edge", "https://random-blog.example/post"),
+            CreateVisit(urlId, cutOffDate.AddMinutes(-5), "91.196.1.4", "Ukraine", "Lviv", "Spider", overlongBrowser, "not a valid url"),
 
             // Exact Cutoff Boundary (>= cutOffDate): 2 visits -> MUST STAY in UrlVisits
             CreateVisit(urlId, cutOffDate, "51.15.1.1", "France", "Paris", "Desktop", "Chrome", "https://news.ycombinator.com/item?id=1"),

@@ -177,7 +177,8 @@ public class UrlAnalyticsQueries(AppDbContext context): IUrlAnalyticsQueries
                 CurrentVisits = gv.Sum(v => v.CurrentVisits),
                 PreviousVisits = gv.Sum(v => v.PreviousVisits)
             })
-            .OrderByDescending(x => x.CurrentVisits)
+            .OrderBy(x => x.Name == "Other" ? 2 : x.Name == "Unknown" ? 1 : 0)
+            .ThenByDescending(x => x.CurrentVisits)
             .Take(5)
             .ToListAsync(cancellationToken);
 
@@ -203,7 +204,8 @@ public class UrlAnalyticsQueries(AppDbContext context): IUrlAnalyticsQueries
                 CurrentVisits = gv.Sum(v => v.CurrentVisits),
                 PreviousVisits = gv.Sum(v => v.PreviousVisits)
             })
-            .OrderByDescending(x => x.CurrentVisits)
+            .OrderBy(x => x.Name == "Unknown" ? 2 : x.Name == "Other" ? 1 : 0)
+            .ThenByDescending(x => x.CurrentVisits)
             .Take(5)
             .ToListAsync(cancellationToken);
         
@@ -229,7 +231,8 @@ public class UrlAnalyticsQueries(AppDbContext context): IUrlAnalyticsQueries
                 CurrentVisits = gv.Sum(v => v.CurrentVisits),
                 PreviousVisits = gv.Sum(v => v.PreviousVisits)
             })
-            .OrderByDescending(x => x.CurrentVisits)
+            .OrderBy(x => x.Name == "Other" ? 2 : x.Name == "Unknown" ? 1 : 0)
+            .ThenByDescending(x => x.CurrentVisits)
             .Take(5)
             .ToListAsync(cancellationToken);
         
